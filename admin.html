@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard ผู้บริหาร</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-blue-50 min-h-screen">
+    <div id="editModal" class="hidden fixed inset-0 z-50 overflow-auto bg-gray-900 bg-opacity-50 flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg m-4">
+            <div class="flex justify-between items-center mb-5 border-b pb-2">
+                <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">แก้ไขข้อมูลทรัพย์สิน</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">✕</button>
+            </div>
+            <form id="editForm" onsubmit="saveAsset(event)">
+                <input type="hidden" id="edit-id">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">รหัสทรัพย์สิน</label>
+                        <input type="text" id="edit-code" class="w-full bg-gray-100 border rounded-lg px-3 py-2" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">ชื่อทรัพย์สิน</label>
+                        <input type="text" id="edit-name" required class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">หมวดหมู่</label>
+                            <select id="edit-category" class="w-full border rounded-lg px-3 py-2">
+                                <option>เครื่องจักรการผลิต</option>
+                                <option>ยานพาหนะ</option>
+                                <option>อุปกรณ์สำนักงาน</option>
+                                <option>ระบบไอที</option>
+                                <option>อาคารสถานที่</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">มูลค่า (บาท)</label>
+                            <input type="number" id="edit-price" required class="w-full border rounded-lg px-3 py-2">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">สถานะ</label>
+                            <select id="edit-status" class="w-full border rounded-lg px-3 py-2">
+                                <option>ใช้งานปกติ</option>
+                                <option>ซ่อมบำรุง</option>
+                                <option>เสียหาย</option>
+                                <option>ไม่ใช้งาน</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">บำรุงรักษาถัดไป</label>
+                            <input type="date" id="edit-date" class="w-full border rounded-lg px-3 py-2">
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-3">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-gray-100 rounded-lg hover:bg-gray-200">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="p-4 md:p-6 lg:p-8">
+        <div class="max-w-7xl mx-auto">
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                    <div>
+                        <h1 class="text-3xl md:text-4xl font-bold text-gray-900 mb-2">Dashboard ผู้บริหาร</h1>
+                        <p class="text-gray-600">รายงานสรุปทรัพย์สินและการบำรุงรักษาประจำโรงงาน</p>
+                    </div>
+                    <button onclick="refreshData()" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        โหลดข้อมูลใหม่
+                    </button>
+                </div>
+                <div class="mt-4 text-sm text-gray-500 border-t pt-2">
+                    <span id="lastUpdate">กำลังโหลด...</span>
+                </div>
+            </div>
+
+            <div id="maintenanceAlert" class="hidden bg-amber-50 border-l-4 border-amber-400 p-4 mb-6 rounded-r-lg">
+                <div class="flex">
+                    <svg class="w-6 h-6 text-amber-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                    <div>
+                        <h3 class="text-amber-800 font-bold">แจ้งเตือนเร่งด่วน</h3>
+                        <p class="text-amber-700 mt-1" id="maintenanceMessage"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                <div class="bg-white rounded-xl shadow p-6 border-b-4 border-blue-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500 text-sm mb-1">ทรัพย์สินทั้งหมด</p>
+                            <p class="text-4xl font-bold" id="total-assets">0</p>
+                            <p class="text-blue-600 text-xs mt-2">รายการ</p>
+                        </div>
+                        <div class="bg-blue-100 p-3 rounded-lg">
+                            <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow p-6 border-b-4 border-green-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500 text-sm mb-1">ใช้งานปกติ</p>
+                            <p class="text-4xl font-bold" id="active-assets">0</p>
+                            <p class="text-green-600 text-xs mt-2" id="active-percent">0%</p>
+                        </div>
+                        <div class="bg-green-100 p-3 rounded-lg">
+                            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow p-6 border-b-4 border-yellow-400">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500 text-sm mb-1">กำลังซ่อมบำรุง</p>
+                            <p class="text-4xl font-bold" id="maintenance-assets">0</p>
+                            <p class="text-yellow-600 text-xs mt-2" id="maintenance-percent">0%</p>
+                        </div>
+                        <div class="bg-yellow-100 p-3 rounded-lg">
+                            <svg class="w-8 h-8 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow p-6 border-b-4 border-red-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500 text-sm mb-1">เสียหาย/เลิกใช้</p>
+                            <p class="text-4xl font-bold" id="damaged-assets">0</p>
+                            <p class="text-red-600 text-xs mt-2" id="damaged-percent">0%</p>
+                        </div>
+                        <div class="bg-red-100 p-3 rounded-lg">
+                            <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-bold mb-4 border-b pb-2">สัดส่วนสถานะทรัพย์สิน</h3>
+                    <div class="h-64 flex justify-center">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-lg font-bold mb-4 border-b pb-2">จำนวนทรัพย์สินตามหมวดหมู่</h3>
+                    <div class="h-64 w-full">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="text-lg font-bold mb-4 flex items-center gap-2">สรุปมูลค่าทรัพย์สิน (บาท)</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg p-4 border">
+                        <p class="text-sm text-blue-700 mb-1">มูลค่ารวมทั้งหมด</p>
+                        <p class="text-2xl font-bold text-blue-800" id="total-value">฿0</p>
+                    </div>
+                    <div class="bg-gradient-to-r from-green-50 to-green-100 rounded-lg p-4 border">
+                        <p class="text-sm text-green-700 mb-1">มูลค่าที่ใช้งานอยู่</p>
+                        <p class="text-2xl font-bold text-green-800" id="active-value">฿0</p>
+                    </div>
+                    <div class="bg-gradient-to-r from-red-50 to-red-100 rounded-lg p-4 border">
+                        <p class="text-sm text-red-700 mb-1">มูลค่าความเสี่ยง (ซ่อม/เสีย)</p>
+                        <p class="text-2xl font-bold text-red-800" id="atrisk-value">฿0</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+                <div class="p-6 border-b bg-gray-50 flex justify-between items-center">
+                    <h3 class="text-lg font-bold">รายการทรัพย์สิน</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-gray-100 border-b">
+                            <tr>
+                                <th class="px-6 py-4 text-left text-xs font-bold uppercase">รหัส</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold uppercase">ชื่อทรัพย์สิน</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold uppercase">หมวดหมู่</th>
+                                <th class="px-6 py-4 text-right text-xs font-bold uppercase">มูลค่า</th>
+                                <th class="px-6 py-4 text-center text-xs font-bold uppercase">สถานะ</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold uppercase">บำรุงถัดไป</th>
+                                <th class="px-6 py-4 text-center text-xs font-bold uppercase">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assetList" class="divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let statusChart, categoryChart;
+
+        window.onload = function() {
+            loadData();
+            window.addEventListener('storage', e => { if (e.key === 'executive_report:latest' || e.key?.startsWith('asset:')) loadData(); });
+            setInterval(loadData, 3000);
+        };
+
+        function loadData() {
+            const report = localStorage.getItem('executive_report:latest');
+            if (!report) {
+                document.getElementById('lastUpdate').innerHTML = '<span class="text-red-500">ไม่พบข้อมูล</span>';
+                return;
+            }
+
+            const data = JSON.parse(report);
+            const date = new Date(data.timestamp);
+            document.getElementById('lastUpdate').textContent = `อัพเดตล่าสุด: ${date.toLocaleString('th-TH')}`;
+
+            const s = data.stats;
+            document.getElementById('total-assets').textContent = s.total;
+            document.getElementById('active-assets').textContent = s.active;
+            document.getElementById('maintenance-assets').textContent = s.maintenance;
+            document.getElementById('damaged-assets').textContent = s.damaged + s.inactive;
+
+            if (s.total > 0) {
+                document.getElementById('active-percent').textContent = `${Math.round((s.active / s.total) * 100)}%`;
+                document.getElementById('maintenance-percent').textContent = `${Math.round((s.maintenance / s.total) * 100)}%`;
+                document.getElementById('damaged-percent').textContent = `${Math.round(((s.damaged + s.inactive) / s.total) * 100)}%`;
+            }
+
+            const total = data.summary.totalValue || 0;
+            document.getElementById('total-value').textContent = `฿${total.toLocaleString('th-TH', {maximumFractionDigits: 0})}`;
+            
+            const activeVal = data.assets.filter(a => a.status === 'ใช้งานปกติ').reduce((sum, a) => sum + (parseFloat(a.purchasePrice) || 0), 0);
+            document.getElementById('active-value').textContent = `฿${activeVal.toLocaleString('th-TH', {maximumFractionDigits: 0})}`;
+            
+            const atRisk = data.assets.filter(a => a.status === 'ซ่อมบำรุง' || a.status === 'เสียหาย').reduce((sum, a) => sum + (parseFloat(a.purchasePrice) || 0), 0);
+            document.getElementById('atrisk-value').textContent = `฿${atRisk.toLocaleString('th-TH', {maximumFractionDigits: 0})}`;
+
+            const today = new Date();
+            const needMaint = data.assets.filter(a => {
+                if (!a.nextMaintenance) return false;
+                const diff = Math.ceil((new Date(a.nextMaintenance) - today) / (1000 * 60 * 60 * 24));
+                return diff <= 30 && a.status !== 'ไม่ใช้งาน' && a.status !== 'เสียหาย';
+            }).length;
+
+            if (needMaint > 0) {
+                document.getElementById('maintenanceAlert').classList.remove('hidden');
+                document.getElementById('maintenanceMessage').textContent = `มี ${needMaint} รายการที่ต้องบำรุงรักษาภายใน 30 วัน`;
+            } else {
+                document.getElementById('maintenanceAlert').classList.add('hidden');
+            }
+
+            updateCharts(data);
+            updateTable(data.assets);
+        }
+
+        function updateCharts(data) {
+            const s = data.stats;
+            const statusCtx = document.getElementById('statusChart').getContext('2d');
+            if (statusChart) statusChart.destroy();
+            statusChart = new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['ใช้งานปกติ', 'ซ่อมบำรุง', 'เสียหาย', 'ไม่ใช้งาน'],
+                    datasets: [{
+                        data: [s.active, s.maintenance, s.damaged, s.inactive],
+                        backgroundColor: ['rgb(34, 197, 94)', 'rgb(234, 179, 8)', 'rgb(239, 68, 68)', 'rgb(156, 163, 175)']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            const catCount = {};
+            data.assets.forEach(a => catCount[a.category] = (catCount[a.category] || 0) + 1);
+
+            const catCtx = document.getElementById('categoryChart').getContext('2d');
+            if (categoryChart) categoryChart.destroy();
+            categoryChart = new Chart(catCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(catCount),
+                    datasets: [{
+                        label: 'จำนวน',
+                        data: Object.values(catCount),
+                        backgroundColor: 'rgba(59, 130, 246, 0.8)'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function updateTable(assets) {
+            const tbody = document.getElementById('assetList');
+            tbody.innerHTML = assets.slice(0, 20).map(a => {
+                const statusColors = { 'ใช้งานปกติ': 'bg-green-100 text-green-800', 'ซ่อมบำรุง': 'bg-yellow-100 text-yellow-800', 'เสียหาย': 'bg-red-100 text-red-800', 'ไม่ใช้งาน': 'bg-gray-100 text-gray-800' };
+                return `
+                    <tr class="hover:bg-blue-50 group">
+                        <td class="px-6 py-4 text-sm font-medium">${a.code}</td>
+                        <td class="px-6 py-4 text-sm">${a.name}</td>
+                        <td class="px-6 py-4 text-sm">${a.category}</td>
+                        <td class="px-6 py-4 text-sm text-right">฿${(parseFloat(a.purchasePrice) || 0).toLocaleString('th-TH')}</td>
+                        <td class="px-6 py-4 text-center"><span class="px-3 py-1 text-xs font-semibold rounded-full ${statusColors[a.status] || 'bg-gray-100 text-gray-800'}">${a.status}</span></td>
+                        <td class="px-6 py-4 text-sm">${a.nextMaintenance ? new Date(a.nextMaintenance).toLocaleDateString('th-TH') : '-'}</td>
+                        <td class="px-6 py-4 text-center">
+                            <div class="flex justify-center gap-2 opacity-0 group-hover:opacity-100">
+                                <button onclick='openEditModal("${a.id}")' class="text-indigo-600 hover:text-indigo-900 bg-indigo-50 p-2 rounded-full" title="แก้ไข">✏️</button>
+                                <button onclick='deleteAsset("${a.id}")' class="text-red-600 hover:text-red-900 bg-red-50 p-2 rounded-full" title="ลบ">🗑️</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function refreshData() { loadData(); }
+
+        function openEditModal(id) {
+            const asset = JSON.parse(localStorage.getItem(`asset:${id}`));
+            if (!asset) return;
+            
+            document.getElementById('edit-id').value = asset.id;
+            document.getElementById('edit-code').value = asset.code;
+            document.getElementById('edit-name').value = asset.name;
+            document.getElementById('edit-category').value = asset.category;
+            document.getElementById('edit-price').value = asset.purchasePrice;
+            document.getElementById('edit-status').value = asset.status;
+            document.getElementById('edit-date').value = asset.nextMaintenance ? new Date(asset.nextMaintenance).toISOString().split('T')[0] : '';
+            
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('editModal').classList.add('hidden');
+        }
+
+        function saveAsset(e) {
+            e.preventDefault();
+            const id = document.getElementById('edit-id').value;
+            const asset = JSON.parse(localStorage.getItem(`asset:${id}`));
+            
+            asset.name = document.getElementById('edit-name').value;
+            asset.category = document.getElementById('edit-category').value;
+            asset.purchasePrice = document.getElementById('edit-price').value;
+            asset.status = document.getElementById('edit-status').value;
+            const dateVal = document.getElementById('edit-date').value;
+            asset.nextMaintenance = dateVal ? new Date(dateVal).toISOString() : null;
+            asset.updatedAt = new Date().toISOString();
+            
+            localStorage.setItem(`asset:${id}`, JSON.stringify(asset));
+            syncToExecutive();
+            closeModal();
+            loadData();
+        }
+
+        function deleteAsset(id) {
+            if (!confirm('ต้องการลบ?')) return;
+            localStorage.removeItem(`asset:${id}`);
+            syncToExecutive();
+            loadData();
+        }
+
+        function syncToExecutive() {
+            const keys = Object.keys(localStorage).filter(k => k.startsWith('asset:'));
+            const all = keys.map(k => JSON.parse(localStorage.getItem(k))).filter(a => a.id);
+            const report = {
+                timestamp: new Date().toISOString(),
+                stats: {
+                    total: all.length,
+                    active: all.filter(a => a.status === 'ใช้งานปกติ').length,
+                    maintenance: all.filter(a => a.status === 'ซ่อมบำรุง').length,
+                    damaged: all.filter(a => a.status === 'เสียหาย').length,
+                    inactive: all.filter(a => a.status === 'ไม่ใช้งาน').length
+                },
+                summary: { totalValue: all.reduce((s, a) => s + (parseFloat(a.purchasePrice) || 0), 0) },
+                assets: all
+            };
+            localStorage.setItem('executive_report:latest', JSON.stringify(report));
+        }
+    </script>
+</body>
+</html>
